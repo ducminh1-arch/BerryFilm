@@ -1,0 +1,35 @@
+name: BerryFilm
+options:
+  bundleIdPrefix: com.berryfilm
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+packages:
+  BerryFilmCore:
+    path: Packages/BerryFilmCore
+targets:
+  BerryFilm:
+    type: application
+    platform: iOS
+    sources:
+      - path: BerryFilm
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.berryfilm.app
+        INFOPLIST_FILE: BerryFilm/Info.plist
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - package: BerryFilmCore
+  BerryFilmTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: BerryFilmTests
+    dependencies:
+      - target: BerryFilm
+      - package: BerryFilmCore

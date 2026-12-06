@@ -1,0 +1,17 @@
+# Xcode & SwiftPM
+.DS_Store
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+DerivedData/
+build/
+.build/
+.swiftpm/
+Packages/BerryFilmCore/.build/
+Packages/BerryFilmCore/.swiftpm/
+
+# Signing & Secrets
+*.p12
+*.mobileprovision
+*.cer
+ExportOptions.plist

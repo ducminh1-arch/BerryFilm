@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BerryFilm</string>
+    <string name="title_activity_main">BerryFilm</string>
+    <string name="package_name">com.berryfilm.app</string>
+    <string name="custom_url_scheme">com.berryfilm.app</string>
+
+    <!-- Brand Header -->
+    <string name="brand_logo">🍓</string>
+    <string name="brand_title">BerryFilm</string>
+    <string name="model_tag">DIGI-CAM 2000</string>
+
+    <!-- Header Action Buttons & Content Descriptions -->
+    <string name="ratio_4_3">4:3</string>
+    <string name="ratio_1_1">1:1</string>
+    <string name="ratio_9_16">9:16</string>
+    <string name="date_stamp_toggle_label">\'98</string>
+    <string name="cd_ratio_btn">Đổi tỉ lệ khung hình</string>
+    <string name="cd_date_stamp_btn">Bật/Tắt Dấu Ngày Giờ Retro</string>
+    <string name="cd_flip_cam_btn">Chuyển Camera Trước/Sau</string>
+    <string name="cd_video_mode_btn">Chuyển chế độ Ảnh/Video</string>
+    <string name="cd_upload_btn">Tải ảnh từ máy lên để chỉnh màu</string>
+
+    <!-- Viewfinder HUD -->
+    <string name="hud_rec_live">REC 60FPS</string>
+    <string name="hud_rec_timer_format">● %1$s</string>
+    <string name="hud_fps_format">%1$d FPS</string>
+    <string name="hud_iso">ISO 200 • F2.8</string>
+
+    <!-- Bottom Control Deck -->
+    <string name="deck_gallery_label">GALLERY</string>
+    <string name="cd_gallery_btn">Thư viện ảnh</string>
+    <string name="cd_shutter_photo">Chụp ảnh</string>
+    <string name="cd_shutter_video_armed">Bấm để bắt đầu quay video</string>
+    <string name="cd_shutter_recording">Dừng quay video</string>
+    <string name="deck_4cuts_label">4-CUTS</string>
+    <string name="cd_photobooth_btn">Life4Cuts 4-Shot Studio</string>
+    <string name="deck_adjust_label">ADJUST</string>
+    <string name="cd_adjust_btn">Tinh chỉnh Shader &amp; Hiệu ứng</string>
+    <string name="cd_close_modal">Đóng hộp thoại</string>
+
+    <!-- Adjust Modal (A4) -->
+    <string name="adjust_title">⚙️ Tinh chỉnh Hiệu ứng &amp; Shader</string>
+    <string name="adjust_grain_label">Hạt film động (Dynamic Grain)</string>
+    <string name="adjust_bloom_label">Loang sáng mộng mơ (Dreamy Bloom)</string>
+    <string name="adjust_vignette_label">Tối 4 góc (Retro Vignette)</string>
+    <string name="adjust_exposure_label">Độ phơi sáng (Exposure)</string>
+    <string name="adjust_warmth_label">Nhiệt độ màu (Warmth)</string>
+    <string name="adjust_leak_type_label">Kiểu vệt sáng (Light Leak)</string>
+    <string name="adjust_leak_type_0">Tắt (None)</string>
+    <string name="adjust_leak_type_1">Góc trên phải (Warm Peach Corner)</string>
+    <string name="adjust_leak_type_2">Vệt sọc bên trái (Magenta Streak)</string>
+    <string name="adjust_leak_type_3">Vùng sáng chân trời (Golden Horizon)</string>
+    <string name="adjust_leak_intensity_label">Cường độ vệt sáng (Leak Intensity)</string>
+
+    <!-- Preview Modal (A6) -->
+    <string name="preview_title">✨ Ảnh chụp BerryFilm</string>
+    <string name="preview_save_photo">💾 Lưu ảnh độ phân giải cao</string>
+    <string name="preview_save_video">💾 Tải video về máy</string>
+    <string name="save_photo_success">Đã lưu ảnh vào album BerryFilm!</string>
+    <string name="save_photo_failed">Không thể lưu ảnh, vui lòng thử lại.</string>
+    <string name="save_video_success">Đã lưu video vào album BerryFilm!</string>
+    <string name="save_video_failed">Không thể lưu video, vui lòng thử lại.</string>
+
+    <!-- Gallery Modal (A6) -->
+    <string name="gallery_title">🖼️ Bộ sưu tập của bạn</string>
+    <string name="gallery_empty_title">Chưa có ảnh nào được chụp.</string>
+    <string name="gallery_empty_subtitle">Hãy bấm nút chụp để lưu giữ khoảnh khắc phong cách BerryFilm!</string>
+    <string name="gallery_download">Tải xuống</string>
+
+    <!-- Photobooth Modal (A7) -->
+    <string name="photobooth_title">🎞️ Life4Cuts (인생네컷) Studio</string>
+    <string name="pb_theme_label">Màu khung Pastel (Theme)</string>
+    <string name="pb_theme_peach_berry">🌸 Peach Berry (Hồng đào)</string>
+    <string name="pb_theme_mint_cloud">🌿 Mint Cloud (Xanh bạc hà)</string>
+    <string name="pb_theme_lavender_mist">💜 Lavender Mist (Tím lilac)</string>
+    <string name="pb_theme_butter_vanilla">🧈 Butter Vanilla (Vàng bơ)</string>
+    <string name="pb_theme_matte_charcoal">🖤 Matte Charcoal (Xám khói)</string>
+    <string name="pb_theme_pure_white">🤍 Pure White (Trắng studio)</string>
+    <string name="pb_layout_label">Bố cục khung (Layout)</string>
+    <string name="pb_layout_strip_4">Dải dọc 4 ảnh (Classic 4-Strip)</string>
+    <string name="pb_layout_grid_2x2">Lưới vuông 4 ảnh (2x2 Polaroid Grid)</string>
+    <string name="pb_title_label">Tiêu đề khung ảnh (Title)</string>
+    <string name="pb_title_default">인생네컷</string>
+    <string name="pb_title_hint">Nhập chữ Hàn hoặc tên bạn...</string>
+    <string name="pb_sticker_label">Sticker Hàn Quốc (Icon)</string>
+    <string name="pb_sticker_berry">🍓 Dâu tây Berry</string>
+    <string name="pb_sticker_ribbon">🎀 Nơ hồng Y2K</string>
+    <string name="pb_sticker_sparkles">✨ Lấp lánh Sparkles</string>
+    <string name="pb_sticker_heart">💖 Trái tim Heart</string>
+    <string name="pb_sticker_camera">📸 Máy ảnh Camera</string>
+    <string name="pb_sticker_cherry">🌸 Hoa anh đào Cherry</string>
+    <string name="pb_start_btn">⚡ Bắt đầu chụp 4 ảnh tự động</string>
+    <string name="pb_download_btn">💾 Tải ảnh Dải Photobooth (HD)</string>
+
+    <!-- Video Alert -->
+    <string name="video_not_supported">Rất tiếc, thiết bị/phiên bản hệ điều hành này không hỗ trợ tính năng quay video.</string>
+</resources>

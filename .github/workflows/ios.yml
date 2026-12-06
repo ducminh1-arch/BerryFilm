@@ -1,0 +1,32 @@
+name: iOS CI
+on:
+  push:
+  pull_request:
+jobs:
+  build:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: BerryFilm-iOS
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Swift package tests
+        run: |
+          for d in Packages/*/; do
+            echo "== swift test in $d"
+            (cd "$d" && swift test)
+          done
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project BerryFilm.xcodeproj -scheme BerryFilm -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO | tee build.log
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: BerryFilm-iOS/build.log

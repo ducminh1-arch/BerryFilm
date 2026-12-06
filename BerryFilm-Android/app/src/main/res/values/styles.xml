@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BerryFilm" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#f5edf0</item>
+        <item name="android:navigationBarColor">#f5edf0</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="Theme.BerryFilm" />
+
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.BerryFilm</item>
+    </style>
+</resources>
