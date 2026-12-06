@@ -120,6 +120,114 @@ public final class RenderEngine: NSObject, MTKViewDelegate, ObservableObject {
         frameSourceMode = useLiveCamera ? .liveCamera : .demo
     }
 
+    public func captureFrame(outputWidth: Int, outputHeight: Int) -> UIImage? {
+        guard outputWidth > 0, outputHeight > 0,
+              let lut = lutTexture,
+              let sourceTex = resolveSourceTexture() else {
+            return nil
+        }
+
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .bgra8Unorm,
+            width: outputWidth,
+            height: outputHeight,
+            mipmapped: false
+        )
+        descriptor.usage = [.renderTarget, .shaderRead]
+        guard let offscreenTex = device.makeTexture(descriptor: descriptor) else {
+            return nil
+        }
+
+        let renderPassDescriptor = MTLRenderPassDescriptor()
+        renderPassDescriptor.colorAttachments[0].texture = offscreenTex
+        renderPassDescriptor.colorAttachments[0].loadAction = .clear
+        renderPassDescriptor.colorAttachments[0].storeAction = .store
+        renderPassDescriptor.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+
+        let srcAspect = Float(sourceTex.width) / Float(sourceTex.height)
+        let dstAspect = Float(outputWidth) / Float(outputHeight)
+        let uvScaleX: Float
+        let uvScaleY: Float
+        if srcAspect > dstAspect {
+            uvScaleX = dstAspect / srcAspect
+            uvScaleY = 1.0
+        } else {
+            uvScaleX = 1.0
+            uvScaleY = srcAspect / dstAspect
+        }
+
+        let shouldFlipX: Int32 = (frameSourceMode == .liveCamera && isFrontCamera) ? 1 : 0
+        let params = shaderParams
+        var uniforms = BerryUniforms(
+            time: shaderTime,
+            lutIntensity: params.lutIntensity,
+            bloomIntensity: params.bloom,
+            grainIntensity: params.grain,
+            vignetteIntensity: params.vignette,
+            lightLeakIntensity: params.lightLeakIntensity,
+            lightLeakType: Int32(params.lightLeakType),
+            exposure: params.exposure,
+            contrast: params.contrast,
+            warmth: params.warmth,
+            tint: params.tint,
+            flipX: shouldFlipX,
+            resolutionX: Float(outputWidth),
+            resolutionY: Float(outputHeight),
+            uvScaleX: uvScaleX,
+            uvScaleY: uvScaleY
+        )
+
+        guard let commandBuffer = commandQueue.makeCommandBuffer(),
+              let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: renderPassDescriptor) else {
+            return nil
+        }
+
+        encoder.setRenderPipelineState(pipelineState)
+        encoder.setVertexBytes(&uniforms, length: MemoryLayout<BerryUniforms>.stride, index: 0)
+        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<BerryUniforms>.stride, index: 0)
+        encoder.setFragmentTexture(sourceTex, index: 0)
+        encoder.setFragmentTexture(lut, index: 1)
+        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        encoder.endEncoding()
+
+        commandBuffer.commit()
+        commandBuffer.waitUntilCompleted()
+
+        let bytesPerRow = outputWidth * 4
+        var rawBytes = [UInt8](repeating: 0, count: bytesPerRow * outputHeight)
+        offscreenTex.getBytes(
+            &rawBytes,
+            bytesPerRow: bytesPerRow,
+            from: MTLRegionMake2D(0, 0, outputWidth, outputHeight),
+            mipmapLevel: 0
+        )
+
+        let data = Data(rawBytes)
+        guard let provider = CGDataProvider(data: data as CFData) else {
+            return nil
+        }
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)
+
+        guard let cgImage = CGImage(
+            width: outputWidth,
+            height: outputHeight,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: bytesPerRow,
+            space: colorSpace,
+            bitmapInfo: bitmapInfo,
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: true,
+            intent: .defaultIntent
+        ) else {
+            return nil
+        }
+
+        return UIImage(cgImage: cgImage, scale: 1.0, orientation: .up)
+    }
+
     public func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
         // Aspect-fill crop adjusts dynamically per frame in draw(in:)
     }

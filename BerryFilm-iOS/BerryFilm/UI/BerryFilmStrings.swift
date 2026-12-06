@@ -37,4 +37,15 @@ public enum BerryFilmStrings {
     public static let adjustLeak2 = str("adjust_leak_2", fallback: "Vệt sọc bên trái (Magenta Streak)")
     public static let adjustLeak3 = str("adjust_leak_3", fallback: "Vùng sáng chân trời (Golden Horizon)")
     public static let adjustLeakIntensityLabel = str("adjust_leak_intensity_label", fallback: "Cường độ vệt sáng (Leak Intensity)")
+
+    public static let previewTitle = str("preview_title", fallback: "✨ Ảnh chụp BerryFilm")
+    public static let previewSavePhoto = str("preview_save_photo", fallback: "💾 Lưu ảnh độ phân giải cao")
+    public static let previewSaveVideo = str("preview_save_video", fallback: "💾 Tải video về máy")
+    public static let galleryTitle = str("gallery_title", fallback: "🖼️ Bộ sưu tập của bạn")
+    public static let galleryEmptyTitle = str("gallery_empty_title", fallback: "Chưa có ảnh nào được chụp.")
+    public static let galleryEmptySubtitle = str("gallery_empty_subtitle", fallback: "Hãy bấm nút chụp để lưu giữ khoảnh khắc phong cách BerryFilm!")
+    public static let gallerySaveItem = str("gallery_save_item", fallback: "Lưu ảnh")
+    public static let toastSavedSuccess = str("toast_saved_success", fallback: "💾 Đã lưu vào Thư viện ảnh!")
+    public static let toastSaveFailed = str("toast_save_failed", fallback: "Không thể lưu vào Thư viện ảnh.")
+    public static let toastPhotoPermissionDenied = str("toast_photo_permission_denied", fallback: "Vui lòng cấp quyền Thư viện ảnh để lưu.")
 }

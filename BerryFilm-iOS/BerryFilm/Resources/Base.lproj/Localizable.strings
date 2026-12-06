@@ -30,3 +30,14 @@
 "adjust_leak_2" = "Vệt sọc bên trái (Magenta Streak)";
 "adjust_leak_3" = "Vùng sáng chân trời (Golden Horizon)";
 "adjust_leak_intensity_label" = "Cường độ vệt sáng (Leak Intensity)";
+
+"preview_title" = "✨ Ảnh chụp BerryFilm";
+"preview_save_photo" = "💾 Lưu ảnh độ phân giải cao";
+"preview_save_video" = "💾 Tải video về máy";
+"gallery_title" = "🖼️ Bộ sưu tập của bạn";
+"gallery_empty_title" = "Chưa có ảnh nào được chụp.";
+"gallery_empty_subtitle" = "Hãy bấm nút chụp để lưu giữ khoảnh khắc phong cách BerryFilm!";
+"gallery_save_item" = "Lưu ảnh";
+"toast_saved_success" = "💾 Đã lưu vào Thư viện ảnh!";
+"toast_save_failed" = "Không thể lưu vào Thư viện ảnh.";
+"toast_photo_permission_denied" = "Vui lòng cấp quyền Thư viện ảnh để lưu.";

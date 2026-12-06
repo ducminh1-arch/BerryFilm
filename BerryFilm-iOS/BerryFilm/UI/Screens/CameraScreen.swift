@@ -23,6 +23,23 @@ public struct CameraScreen: View {
                 if let activeSheet = viewModel.activeSheet {
                     modalOverlay(for: activeSheet)
                 }
+
+                if let toast = viewModel.toastMessage {
+                    VStack {
+                        Spacer()
+                        Text(toast)
+                            .font(BerryFilmTokens.outfit(13.5, weight: .semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(BerryFilmTokens.bgDark.opacity(0.88))
+                            .cornerRadius(20)
+                            .shadow(color: Color.black.opacity(0.2), radius: 8, x: 0, y: 4)
+                            .padding(.bottom, 28)
+                    }
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                }
             }
         }
         .onAppear {
@@ -127,25 +144,20 @@ public struct CameraScreen: View {
                     .padding(.vertical, 24)
             }
         case .preview:
-            BerryFilmModalOverlay(
-                title: "✨ Ảnh chụp BerryFilm",
-                onDismiss: { viewModel.dismissSheet() }
-            ) {
-                Text("Preview sẽ hoàn thiện ở Phase 4.")
-                    .font(BerryFilmTokens.outfit(14, weight: .medium))
-                    .foregroundColor(BerryFilmTokens.textSecondary)
-                    .padding(.vertical, 24)
+            if let item = viewModel.previewItem {
+                PreviewSheet(
+                    item: item,
+                    onSave: { viewModel.saveGalleryItem($0) },
+                    onDismiss: { viewModel.dismissSheet() }
+                )
             }
         case .gallery:
-            BerryFilmModalOverlay(
-                title: "🖼️ Bộ sưu tập của bạn",
+            GallerySheet(
+                items: viewModel.galleryItems,
+                onSelect: { viewModel.openPreview(item: $0) },
+                onSave: { viewModel.saveGalleryItem($0) },
                 onDismiss: { viewModel.dismissSheet() }
-            ) {
-                Text("Chưa có ảnh nào được chụp.")
-                    .font(BerryFilmTokens.outfit(14, weight: .medium))
-                    .foregroundColor(BerryFilmTokens.textSecondary)
-                    .padding(.vertical, 24)
-            }
+            )
         }
     }
 }

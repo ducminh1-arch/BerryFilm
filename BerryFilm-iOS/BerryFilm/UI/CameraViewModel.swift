@@ -45,6 +45,8 @@ public enum ActiveSheet: Equatable {
 public final class CameraViewModel: ObservableObject {
     public let captureSession: CaptureSession
     public let renderEngine: RenderEngine
+    public let audioEngine: AudioEngine
+    public let mediaLibrary: MediaLibrary
 
     @Published public var aspectRatio: AspectRatioOption = .ratio4x3
     @Published public var isDateStampEnabled: Bool = true
@@ -57,6 +59,9 @@ public final class CameraViewModel: ObservableObject {
     @Published public var currentPresetId: PresetID = Presets.defaultPreset.id
     @Published public var shaderParams: ShaderParams = ShaderParams.fromPreset(Presets.defaultPreset)
     @Published public var fps: Int = 0
+    @Published public var galleryItems: [GalleryItem] = []
+    @Published public var previewItem: GalleryItem? = nil
+    @Published public var toastMessage: String? = nil
 
     private var cancellables = Set<AnyCancellable>()
     private var recordingTimer: Timer?
@@ -64,10 +69,14 @@ public final class CameraViewModel: ObservableObject {
 
     public init(
         captureSession: CaptureSession = CaptureSession(),
-        renderEngine: RenderEngine = RenderEngine()
+        renderEngine: RenderEngine = RenderEngine(),
+        audioEngine: AudioEngine = AudioEngine(),
+        mediaLibrary: MediaLibrary = MediaLibrary()
     ) {
         self.captureSession = captureSession
         self.renderEngine = renderEngine
+        self.audioEngine = audioEngine
+        self.mediaLibrary = mediaLibrary
 
         captureSession.onPixelBuffer = { [weak renderEngine] pixelBuffer in
             renderEngine?.updateCameraPixelBuffer(pixelBuffer)
@@ -76,6 +85,14 @@ public final class CameraViewModel: ObservableObject {
         renderEngine.$fps
             .receive(on: DispatchQueue.main)
             .assign(to: &$fps)
+
+        mediaLibrary.$items
+            .receive(on: DispatchQueue.main)
+            .assign(to: &$galleryItems)
+
+        mediaLibrary.$toastMessage
+            .receive(on: DispatchQueue.main)
+            .assign(to: &$toastMessage)
 
         captureSession.$isFrontCamera
             .receive(on: DispatchQueue.main)
@@ -150,6 +167,7 @@ public final class CameraViewModel: ObservableObject {
     public func onImagePicked(_ image: UIImage?) {
         guard let image = image else { return }
         renderEngine.setStaticImage(image)
+        audioEngine.playFilmWind()
     }
 
     public func selectPreset(_ preset: Preset) {
@@ -173,8 +191,53 @@ public final class CameraViewModel: ObservableObject {
                 startRecordingPlaceholder()
             }
         } else {
-            HapticsHelper.shutter()
-            triggerFlashAnimation()
+            captureSinglePhoto()
+        }
+    }
+
+    public func openPreview(item: GalleryItem) {
+        previewItem = item
+        activeSheet = .preview
+    }
+
+    public func saveGalleryItem(_ item: GalleryItem) {
+        if let jpegData = item.jpegData {
+            mediaLibrary.savePhotoToLibrary(jpegData: jpegData)
+        }
+    }
+
+    private func captureSinglePhoto() {
+        audioEngine.playShutter()
+        HapticsHelper.shutter()
+        triggerFlashAnimation()
+
+        guard let rawImage = renderEngine.captureFrame(
+            outputWidth: aspectRatio.outputWidth,
+            outputHeight: aspectRatio.outputHeight
+        ) else {
+            return
+        }
+
+        let stampedImage = PhotoCompositor.burnDateStampIfNeeded(
+            rawImage,
+            enabled: isDateStampEnabled,
+            dateText: formattedDateStamp()
+        )
+
+        guard let jpegData = stampedImage.jpegData(compressionQuality: 0.95) else {
+            return
+        }
+
+        let item = mediaLibrary.addPhoto(
+            image: stampedImage,
+            jpegData: jpegData,
+            presetId: currentPresetId
+        )
+        previewItem = item
+        activeSheet = .preview
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            self?.audioEngine.playFilmWind()
         }
     }
 
