@@ -156,9 +156,9 @@ public final class RenderEngine: NSObject, MTKViewDelegate, ObservableObject {
         var uniforms = BerryUniforms(
             time: shaderTime,
             lutIntensity: params.lutIntensity,
-            bloomIntensity: params.bloomIntensity,
-            grainIntensity: params.grainIntensity,
-            vignetteIntensity: params.vignetteIntensity,
+            bloomIntensity: params.bloom,
+            grainIntensity: params.grain,
+            vignetteIntensity: params.vignette,
             lightLeakIntensity: params.lightLeakIntensity,
             lightLeakType: Int32(params.lightLeakType),
             exposure: params.exposure,
