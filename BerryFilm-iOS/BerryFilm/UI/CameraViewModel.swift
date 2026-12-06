@@ -171,11 +171,18 @@ public final class CameraViewModel: ObservableObject {
     }
 
     public func onAppear() {
+        if ProcessInfo.processInfo.arguments.contains("-UITestingDemoMode") {
+            renderEngine.frameSourceMode = .demo
+            return
+        }
         captureSession.start()
         syncFrameSourceMode()
     }
 
     public func handleScenePhase(_ phase: ScenePhase) {
+        if ProcessInfo.processInfo.arguments.contains("-UITestingDemoMode") {
+            return
+        }
         if phase == .active {
             captureSession.start()
         } else if phase == .background {

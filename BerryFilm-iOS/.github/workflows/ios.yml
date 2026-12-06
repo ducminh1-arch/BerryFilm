@@ -50,9 +50,54 @@ jobs:
             build \
             CODE_SIGNING_ALLOWED=NO | tee xcodebuild.log
 
-      - name: Upload xcodebuild log
+      - name: Run unit and UI screenshot tests on iPhone Simulator
+        working-directory: ${{ steps.paths.outputs.dir }}
+        run: |
+          set -o pipefail
+          SIM_ID=$(python3 - << 'PY'
+          import json, subprocess
+          out = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"])
+          data = json.loads(out)
+          for runtime, devs in sorted(data.get("devices", {}).items(), reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for d in devs:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      print(d["udid"])
+                      raise SystemExit(0)
+          raise SystemExit(1)
+          PY
+          )
+          echo "Using Simulator UDID: $SIM_ID"
+          xcrun simctl boot "$SIM_ID" || true
+          rm -rf TestResults.xcresult UIScreenshots
+          xcodebuild \
+            -project BerryFilm.xcodeproj \
+            -scheme BerryFilm \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -resultBundlePath TestResults.xcresult \
+            test \
+            CODE_SIGNING_ALLOWED=NO | tee xcodetest.log
+
+      - name: Extract UI test screenshots
+        if: always()
+        working-directory: ${{ steps.paths.outputs.dir }}
+        run: |
+          mkdir -p UIScreenshots
+          if xcrun xcresulttool export attachments --path TestResults.xcresult --output-path UIScreenshots 2>/dev/null; then
+            echo "Exported attachments via xcresulttool"
+          else
+            echo "xcresulttool export attachments unavailable; uploading TestResults.xcresult directly"
+          fi
+
+      - name: Upload build logs and UI screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-xcodebuild-log
-          path: ${{ steps.paths.outputs.dir }}/xcodebuild.log
+          name: ios-ci-artifacts
+          path: |
+            ${{ steps.paths.outputs.dir }}/xcodebuild.log
+            ${{ steps.paths.outputs.dir }}/xcodetest.log
+            ${{ steps.paths.outputs.dir }}/UIScreenshots
+            ${{ steps.paths.outputs.dir }}/TestResults.xcresult
+          if-no-files-found: ignore

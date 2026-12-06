@@ -33,3 +33,29 @@ targets:
     dependencies:
       - target: BerryFilm
       - package: BerryFilmCore
+  BerryFilmUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: BerryFilmUITests
+    settings:
+      base:
+        TEST_TARGET_NAME: BerryFilm
+    dependencies:
+      - target: BerryFilm
+schemes:
+  BerryFilm:
+    build:
+      targets:
+        BerryFilm: all
+        BerryFilmTests: [test]
+        BerryFilmUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - BerryFilmTests
+        - BerryFilmUITests
+    archive:
+      config: Release

@@ -45,6 +45,7 @@ public struct BerryFilmModalOverlay<Content: View>: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(BerryFilmStrings.cdCloseModal)
+                        .accessibilityIdentifier("btn_close_modal")
                     }
 
                     ScrollView(showsIndicators: false) {

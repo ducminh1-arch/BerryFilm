@@ -45,6 +45,7 @@ public struct CameraHeader: View {
                         .font(BerryFilmTokens.outfit(17.5, weight: .bold))
                         .foregroundColor(BerryFilmTokens.textPrimary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
 
                     Text(BerryFilmStrings.modelTag)
                         .font(BerryFilmTokens.outfit(9.5, weight: .semibold))
@@ -55,6 +56,7 @@ public struct CameraHeader: View {
                         .background(BerryFilmTokens.primaryPink.opacity(0.12))
                         .cornerRadius(20)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
 
@@ -73,6 +75,7 @@ public struct CameraHeader: View {
                         .font(BerryFilmTokens.outfit(12, weight: .bold))
                         .foregroundColor(BerryFilmTokens.textPrimary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
 
                 HeaderButton(
@@ -323,6 +326,8 @@ public struct PresetCarousel: View {
                         .animation(.spring(response: 0.25, dampingFraction: 0.75), value: isSelected)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("\(preset.name), \(preset.krName)")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
             .padding(.horizontal, 4)
@@ -347,6 +352,7 @@ public struct ControlDeck: View {
                 icon: "🖼️",
                 label: BerryFilmStrings.deckGalleryLabel,
                 accessibilityLabel: BerryFilmStrings.cdGalleryBtn,
+                accessibilityId: "btn_gallery",
                 isDisabled: isRecording,
                 action: onGalleryTap
             )
@@ -365,6 +371,7 @@ public struct ControlDeck: View {
                 icon: "🎞️",
                 label: BerryFilmStrings.deck4CutsLabel,
                 accessibilityLabel: BerryFilmStrings.cdPhotoboothBtn,
+                accessibilityId: "btn_photobooth",
                 isDisabled: isRecording,
                 action: onPhotoboothTap
             )
@@ -375,6 +382,7 @@ public struct ControlDeck: View {
                 icon: "⚙️",
                 label: BerryFilmStrings.deckAdjustLabel,
                 accessibilityLabel: BerryFilmStrings.cdAdjustBtn,
+                accessibilityId: "btn_adjust",
                 isDisabled: isRecording,
                 action: onAdjustTap
             )
@@ -387,6 +395,7 @@ private struct DeckButton: View {
     let icon: String
     let label: String
     let accessibilityLabel: String
+    let accessibilityId: String
     let isDisabled: Bool
     let action: () -> Void
 
@@ -399,6 +408,7 @@ private struct DeckButton: View {
                     .font(BerryFilmTokens.outfit(9.5, weight: .bold))
                     .foregroundColor(BerryFilmTokens.textSecondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             .frame(minWidth: 54, minHeight: 54)
             .padding(.horizontal, 4)
@@ -414,6 +424,7 @@ private struct DeckButton: View {
         .disabled(isDisabled)
         .opacity(isDisabled ? 0.35 : 1.0)
         .accessibilityLabel(accessibilityLabel)
+        .accessibilityIdentifier(accessibilityId)
     }
 }
 
@@ -458,6 +469,7 @@ private struct ShutterButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityIdentifier("btn_shutter")
         .onChange(of: isRecording) { recording in
             if recording {
                 withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) {
