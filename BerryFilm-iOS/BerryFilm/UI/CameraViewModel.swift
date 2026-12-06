@@ -71,12 +71,13 @@ public final class CameraViewModel: ObservableObject {
         captureSession: CaptureSession = CaptureSession(),
         renderEngine: RenderEngine = RenderEngine(),
         audioEngine: AudioEngine = AudioEngine(),
-        mediaLibrary: MediaLibrary = MediaLibrary()
+        mediaLibrary: MediaLibrary? = nil
     ) {
+        let resolvedMediaLibrary = mediaLibrary ?? MediaLibrary()
         self.captureSession = captureSession
         self.renderEngine = renderEngine
         self.audioEngine = audioEngine
-        self.mediaLibrary = mediaLibrary
+        self.mediaLibrary = resolvedMediaLibrary
 
         captureSession.onPixelBuffer = { [weak renderEngine] pixelBuffer in
             renderEngine?.updateCameraPixelBuffer(pixelBuffer)
@@ -86,11 +87,11 @@ public final class CameraViewModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .assign(to: &$fps)
 
-        mediaLibrary.$items
+        resolvedMediaLibrary.$items
             .receive(on: DispatchQueue.main)
             .assign(to: &$galleryItems)
 
-        mediaLibrary.$toastMessage
+        resolvedMediaLibrary.$toastMessage
             .receive(on: DispatchQueue.main)
             .assign(to: &$toastMessage)
 
