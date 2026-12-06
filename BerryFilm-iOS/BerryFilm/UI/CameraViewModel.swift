@@ -1,0 +1,251 @@
+import SwiftUI
+import Combine
+import BerryFilmCore
+
+public enum AspectRatioOption: String, CaseIterable {
+    case ratio4x3 = "4:3"
+    case ratio1x1 = "1:1"
+    case ratio9x16 = "9:16"
+
+    public var aspectValue: CGFloat {
+        switch self {
+        case .ratio4x3: return 3.0 / 4.0
+        case .ratio1x1: return 1.0
+        case .ratio9x16: return 9.0 / 16.0
+        }
+    }
+
+    public var outputWidth: Int { 1080 }
+
+    public var outputHeight: Int {
+        switch self {
+        case .ratio4x3: return 1440
+        case .ratio1x1: return 1080
+        case .ratio9x16: return 1920
+        }
+    }
+
+    public func next() -> AspectRatioOption {
+        switch self {
+        case .ratio4x3: return .ratio1x1
+        case .ratio1x1: return .ratio9x16
+        case .ratio9x16: return .ratio4x3
+        }
+    }
+}
+
+public enum ActiveSheet: Equatable {
+    case adjust
+    case photobooth
+    case preview
+    case gallery
+}
+
+@MainActor
+public final class CameraViewModel: ObservableObject {
+    public let captureSession: CaptureSession
+    public let renderEngine: RenderEngine
+
+    @Published public var aspectRatio: AspectRatioOption = .ratio4x3
+    @Published public var isDateStampEnabled: Bool = true
+    @Published public var isVideoMode: Bool = false
+    @Published public var isRecording: Bool = false
+    @Published public var recordingElapsedSeconds: Int = 0
+    @Published public var flashVisible: Bool = false
+    @Published public var activeSheet: ActiveSheet? = nil
+    @Published public var showPhotoPicker: Bool = false
+    @Published public var currentPresetId: PresetID = Presets.defaultPreset.id
+    @Published public var shaderParams: ShaderParams = ShaderParams.fromPreset(Presets.defaultPreset)
+    @Published public var fps: Int = 0
+
+    private var cancellables = Set<AnyCancellable>()
+    private var recordingTimer: Timer?
+    private var recordingStartDate: Date?
+
+    public init(
+        captureSession: CaptureSession = CaptureSession(),
+        renderEngine: RenderEngine = RenderEngine()
+    ) {
+        self.captureSession = captureSession
+        self.renderEngine = renderEngine
+
+        captureSession.onPixelBuffer = { [weak renderEngine] pixelBuffer in
+            renderEngine?.updateCameraPixelBuffer(pixelBuffer)
+        }
+
+        renderEngine.$fps
+            .receive(on: DispatchQueue.main)
+            .assign(to: &$fps)
+
+        captureSession.$isFrontCamera
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isFront in
+                self?.renderEngine.isFrontCamera = isFront
+            }
+            .store(in: &cancellables)
+
+        captureSession.$isDemoMode
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.syncFrameSourceMode()
+            }
+            .store(in: &cancellables)
+
+        captureSession.$isRunning
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.syncFrameSourceMode()
+            }
+            .store(in: &cancellables)
+    }
+
+    public func onAppear() {
+        captureSession.start()
+        syncFrameSourceMode()
+    }
+
+    public func handleScenePhase(_ phase: ScenePhase) {
+        if phase == .active {
+            captureSession.start()
+        } else if phase == .background {
+            if isRecording {
+                stopRecordingPlaceholder()
+            }
+            captureSession.stop()
+        }
+    }
+
+    public func cycleAspectRatio() {
+        guard !isRecording else { return }
+        aspectRatio = aspectRatio.next()
+        HapticsHelper.ratio()
+    }
+
+    public func toggleDateStamp() {
+        guard !isRecording else { return }
+        isDateStampEnabled.toggle()
+        HapticsHelper.dateToggle()
+    }
+
+    public func flipCamera() {
+        guard !isRecording else { return }
+        if renderEngine.frameSourceMode == .staticImage {
+            renderEngine.clearStaticImage(useLiveCamera: !captureSession.isDemoMode && captureSession.isRunning)
+        }
+        captureSession.flipCamera()
+        HapticsHelper.flipCamera()
+    }
+
+    public func toggleVideoMode() {
+        guard !isRecording else { return }
+        isVideoMode.toggle()
+        HapticsHelper.videoModeToggle()
+    }
+
+    public func openUpload() {
+        guard !isRecording else { return }
+        showPhotoPicker = true
+    }
+
+    public func onImagePicked(_ image: UIImage?) {
+        guard let image = image else { return }
+        renderEngine.setStaticImage(image)
+    }
+
+    public func selectPreset(_ preset: Preset) {
+        guard !isRecording else { return }
+        currentPresetId = preset.id
+        renderEngine.selectPreset(preset)
+        shaderParams = renderEngine.shaderParams
+        HapticsHelper.presetChange()
+    }
+
+    public func updateShaderParams(_ updated: ShaderParams) {
+        shaderParams = updated
+        renderEngine.shaderParams = updated
+    }
+
+    public func triggerShutter() {
+        if isVideoMode {
+            if isRecording {
+                stopRecordingPlaceholder()
+            } else {
+                startRecordingPlaceholder()
+            }
+        } else {
+            HapticsHelper.shutter()
+            triggerFlashAnimation()
+        }
+    }
+
+    public func openAdjust() {
+        guard !isRecording else { return }
+        shaderParams = renderEngine.shaderParams
+        activeSheet = .adjust
+    }
+
+    public func openPhotobooth() {
+        guard !isRecording else { return }
+        activeSheet = .photobooth
+    }
+
+    public func openGallery() {
+        guard !isRecording else { return }
+        activeSheet = .gallery
+    }
+
+    public func dismissSheet() {
+        activeSheet = nil
+    }
+
+    public func formattedDateStamp() -> String {
+        DateStamp.format()
+    }
+
+    public func formattedRecordingTime() -> String {
+        let mins = recordingElapsedSeconds / 60
+        let secs = recordingElapsedSeconds % 60
+        return String(format: "%02d:%02d", mins, secs)
+    }
+
+    private func triggerFlashAnimation() {
+        flashVisible = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            self?.flashVisible = false
+        }
+    }
+
+    private func startRecordingPlaceholder() {
+        HapticsHelper.recordingStart()
+        isRecording = true
+        recordingElapsedSeconds = 0
+        recordingStartDate = Date()
+        recordingTimer?.invalidate()
+        recordingTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self = self, self.isRecording, let start = self.recordingStartDate else { return }
+                self.recordingElapsedSeconds = max(0, Int(Date().timeIntervalSince(start)))
+            }
+        }
+    }
+
+    private func stopRecordingPlaceholder() {
+        recordingTimer?.invalidate()
+        recordingTimer = nil
+        recordingStartDate = nil
+        isRecording = false
+        recordingElapsedSeconds = 0
+    }
+
+    private func syncFrameSourceMode() {
+        if renderEngine.frameSourceMode == .staticImage {
+            return
+        }
+        if captureSession.isDemoMode || !captureSession.isRunning {
+            renderEngine.frameSourceMode = .demo
+        } else {
+            renderEngine.frameSourceMode = .liveCamera
+        }
+        renderEngine.isFrontCamera = captureSession.isFrontCamera
+    }
+}

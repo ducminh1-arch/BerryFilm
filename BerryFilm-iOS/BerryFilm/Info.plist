@@ -39,6 +39,14 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>outfit_light.ttf</string>
+		<string>outfit_regular.ttf</string>
+		<string>outfit_medium.ttf</string>
+		<string>outfit_semibold.ttf</string>
+		<string>outfit_bold.ttf</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>BerryFilm cần quyền truy cập Camera để chụp ảnh phong cách retro Hàn Quốc.</string>
 	<key>NSMicrophoneUsageDescription</key>
