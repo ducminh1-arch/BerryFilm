@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import AVFoundation
 import BerryFilmCore
 
 public enum AspectRatioOption: String, CaseIterable {
@@ -22,6 +23,16 @@ public enum AspectRatioOption: String, CaseIterable {
         case .ratio4x3: return 1440
         case .ratio1x1: return 1080
         case .ratio9x16: return 1920
+        }
+    }
+
+    public var videoWidth: Int { 720 }
+
+    public var videoHeight: Int {
+        switch self {
+        case .ratio4x3: return 960
+        case .ratio1x1: return 720
+        case .ratio9x16: return 1280
         }
     }
 
@@ -72,6 +83,7 @@ public final class CameraViewModel: ObservableObject {
     @Published public var pbIsShooting: Bool = false
     @Published public var pbCountdownText: String? = nil
 
+    private let videoRecorder = VideoRecorder()
     private var cancellables = Set<AnyCancellable>()
     private var recordingTimer: Timer?
     private var recordingStartDate: Date?
@@ -93,6 +105,12 @@ public final class CameraViewModel: ObservableObject {
         captureSession.onPixelBuffer = { [weak renderEngine] pixelBuffer in
             renderEngine?.updateCameraPixelBuffer(pixelBuffer)
         }
+        captureSession.onVideoSampleBuffer = { [weak videoRecorder] sampleBuffer in
+            videoRecorder?.appendLiveVideoSampleBuffer(sampleBuffer)
+        }
+        captureSession.onAudioSampleBuffer = { [weak videoRecorder] sampleBuffer in
+            videoRecorder?.appendAudioSampleBuffer(sampleBuffer)
+        }
 
         renderEngine.$fps
             .receive(on: DispatchQueue.main)
@@ -105,6 +123,30 @@ public final class CameraViewModel: ObservableObject {
         resolvedMediaLibrary.$toastMessage
             .receive(on: DispatchQueue.main)
             .assign(to: &$toastMessage)
+
+        NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                if self?.isRecording == true {
+                    self?.stopVideoRecording()
+                }
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] notification in
+                guard let info = notification.userInfo,
+                      let typeRaw = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      let type = AVAudioSession.InterruptionType(rawValue: typeRaw),
+                      type == .began else {
+                    return
+                }
+                if self?.isRecording == true {
+                    self?.stopVideoRecording()
+                }
+            }
+            .store(in: &cancellables)
 
         captureSession.$isFrontCamera
             .receive(on: DispatchQueue.main)
@@ -138,7 +180,7 @@ public final class CameraViewModel: ObservableObject {
             captureSession.start()
         } else if phase == .background {
             if isRecording {
-                stopRecordingPlaceholder()
+                stopVideoRecording()
             }
             captureSession.stop()
         }
@@ -198,9 +240,9 @@ public final class CameraViewModel: ObservableObject {
     public func triggerShutter() {
         if isVideoMode {
             if isRecording {
-                stopRecordingPlaceholder()
+                stopVideoRecording()
             } else {
-                startRecordingPlaceholder()
+                requestMicAndStartRecording()
             }
         } else {
             captureSinglePhoto()
@@ -213,7 +255,9 @@ public final class CameraViewModel: ObservableObject {
     }
 
     public func saveGalleryItem(_ item: GalleryItem) {
-        if let jpegData = item.jpegData {
+        if item.kind == .video, let url = item.videoURL {
+            mediaLibrary.saveVideoToLibrary(url: url)
+        } else if let jpegData = item.jpegData {
             mediaLibrary.savePhotoToLibrary(jpegData: jpegData)
         }
     }
@@ -373,26 +417,86 @@ public final class CameraViewModel: ObservableObject {
         }
     }
 
-    private func startRecordingPlaceholder() {
+    private func requestMicAndStartRecording() {
+        let status = AVCaptureDevice.authorizationStatus(for: .audio)
+        switch status {
+        case .authorized:
+            beginVideoRecording(includeAudio: true)
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
+                Task { @MainActor [weak self] in
+                    self?.beginVideoRecording(includeAudio: granted)
+                }
+            }
+        case .denied, .restricted:
+            beginVideoRecording(includeAudio: false)
+        @unknown default:
+            beginVideoRecording(includeAudio: false)
+        }
+    }
+
+    private func beginVideoRecording(includeAudio: Bool) {
+        let useSyntheticClock = (renderEngine.frameSourceMode != .liveCamera)
+        let canAttachAudio = includeAudio && !useSyntheticClock
+
+        if canAttachAudio {
+            audioEngine.configureForRecording(true)
+            captureSession.setAudioCaptureEnabled(true)
+        }
+
         HapticsHelper.recordingStart()
-        isRecording = true
-        recordingElapsedSeconds = 0
-        recordingStartDate = Date()
-        recordingTimer?.invalidate()
-        recordingTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self = self, self.isRecording, let start = self.recordingStartDate else { return }
-                self.recordingElapsedSeconds = max(0, Int(Date().timeIntervalSince(start)))
+
+        videoRecorder.startRecording(
+            width: aspectRatio.videoWidth,
+            height: aspectRatio.videoHeight,
+            includeAudio: canAttachAudio,
+            useSyntheticClock: useSyntheticClock,
+            renderEngine: renderEngine
+        ) { [weak self] started in
+            guard let self = self else { return }
+            if started {
+                self.isRecording = true
+                self.recordingElapsedSeconds = 0
+                self.recordingStartDate = Date()
+                self.recordingTimer?.invalidate()
+                self.recordingTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+                    Task { @MainActor [weak self] in
+                        guard let self = self, self.isRecording, let start = self.recordingStartDate else { return }
+                        self.recordingElapsedSeconds = max(0, Int(Date().timeIntervalSince(start)))
+                    }
+                }
+            } else {
+                self.captureSession.setAudioCaptureEnabled(false)
+                self.audioEngine.configureForRecording(false)
             }
         }
     }
 
-    private func stopRecordingPlaceholder() {
+    private func stopVideoRecording() {
+        guard isRecording else { return }
         recordingTimer?.invalidate()
         recordingTimer = nil
         recordingStartDate = nil
         isRecording = false
         recordingElapsedSeconds = 0
+
+        captureSession.setAudioCaptureEnabled(false)
+        audioEngine.configureForRecording(false)
+
+        videoRecorder.stopRecording { [weak self] result in
+            guard let self = self else { return }
+            if case .success(let recorded) = result {
+                self.audioEngine.playFilmWind()
+                let item = self.mediaLibrary.addVideo(
+                    url: recorded.url,
+                    thumbnail: recorded.thumbnail,
+                    durationSeconds: recorded.durationSeconds,
+                    presetId: self.currentPresetId
+                )
+                self.previewItem = item
+                self.activeSheet = .preview
+            }
+        }
     }
 
     private func syncFrameSourceMode() {

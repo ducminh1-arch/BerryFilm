@@ -228,6 +228,90 @@ public final class RenderEngine: NSObject, MTKViewDelegate, ObservableObject {
         return UIImage(cgImage: cgImage, scale: 1.0, orientation: .up)
     }
 
+    public func renderFilteredFrame(into pixelBuffer: CVPixelBuffer, width: Int, height: Int) -> Bool {
+        guard width > 0, height > 0,
+              let cache = textureCache,
+              let lut = lutTexture,
+              let sourceTex = resolveSourceTexture() else {
+            return false
+        }
+
+        var cvTex: CVMetalTexture?
+        let status = CVMetalTextureCacheCreateTextureFromImage(
+            kCFAllocatorDefault,
+            cache,
+            pixelBuffer,
+            nil,
+            .bgra8Unorm,
+            width,
+            height,
+            0,
+            &cvTex
+        )
+        guard status == kCVReturnSuccess,
+              let cvTex = cvTex,
+              let targetTex = CVMetalTextureGetTexture(cvTex) else {
+            return false
+        }
+
+        let renderPassDescriptor = MTLRenderPassDescriptor()
+        renderPassDescriptor.colorAttachments[0].texture = targetTex
+        renderPassDescriptor.colorAttachments[0].loadAction = .clear
+        renderPassDescriptor.colorAttachments[0].storeAction = .store
+        renderPassDescriptor.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+
+        let srcAspect = Float(sourceTex.width) / Float(sourceTex.height)
+        let dstAspect = Float(width) / Float(height)
+        let uvScaleX: Float
+        let uvScaleY: Float
+        if srcAspect > dstAspect {
+            uvScaleX = dstAspect / srcAspect
+            uvScaleY = 1.0
+        } else {
+            uvScaleX = 1.0
+            uvScaleY = srcAspect / dstAspect
+        }
+
+        let shouldFlipX: Int32 = (frameSourceMode == .liveCamera && isFrontCamera) ? 1 : 0
+        shaderTime += 0.016
+        let params = shaderParams
+        var uniforms = BerryUniforms(
+            time: shaderTime,
+            lutIntensity: params.lutIntensity,
+            bloomIntensity: params.bloom,
+            grainIntensity: params.grain,
+            vignetteIntensity: params.vignette,
+            lightLeakIntensity: params.lightLeakIntensity,
+            lightLeakType: Int32(params.lightLeakType),
+            exposure: params.exposure,
+            contrast: params.contrast,
+            warmth: params.warmth,
+            tint: params.tint,
+            flipX: shouldFlipX,
+            resolutionX: Float(width),
+            resolutionY: Float(height),
+            uvScaleX: uvScaleX,
+            uvScaleY: uvScaleY
+        )
+
+        guard let commandBuffer = commandQueue.makeCommandBuffer(),
+              let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: renderPassDescriptor) else {
+            return false
+        }
+
+        encoder.setRenderPipelineState(pipelineState)
+        encoder.setVertexBytes(&uniforms, length: MemoryLayout<BerryUniforms>.stride, index: 0)
+        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<BerryUniforms>.stride, index: 0)
+        encoder.setFragmentTexture(sourceTex, index: 0)
+        encoder.setFragmentTexture(lut, index: 1)
+        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        encoder.endEncoding()
+
+        commandBuffer.commit()
+        commandBuffer.waitUntilCompleted()
+        return true
+    }
+
     public func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
         // Aspect-fill crop adjusts dynamically per frame in draw(in:)
     }

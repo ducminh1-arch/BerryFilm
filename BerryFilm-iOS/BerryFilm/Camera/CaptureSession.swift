@@ -1,13 +1,16 @@
 import Foundation
 import AVFoundation
 
-public final class CaptureSession: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+public final class CaptureSession: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
     private let session = AVCaptureSession()
     private let sessionQueue = DispatchQueue(label: "com.berryfilm.camera.session")
     private let videoOutputQueue = DispatchQueue(label: "com.berryfilm.camera.video")
+    private let audioOutputQueue = DispatchQueue(label: "com.berryfilm.camera.audio")
     private let videoOutput = AVCaptureVideoDataOutput()
+    private let audioOutput = AVCaptureAudioDataOutput()
 
     private var currentInput: AVCaptureDeviceInput?
+    private var currentAudioInput: AVCaptureDeviceInput?
     private var isConfigured = false
 
     @Published public private(set) var isFrontCamera: Bool = true
@@ -15,6 +18,8 @@ public final class CaptureSession: NSObject, ObservableObject, AVCaptureVideoDat
     @Published public private(set) var isRunning: Bool = false
 
     public var onPixelBuffer: ((CVPixelBuffer) -> Void)?
+    public var onVideoSampleBuffer: ((CMSampleBuffer) -> Void)?
+    public var onAudioSampleBuffer: ((CMSampleBuffer) -> Void)?
 
     public func start() {
         let status = AVCaptureDevice.authorizationStatus(for: .video)
@@ -73,6 +78,36 @@ public final class CaptureSession: NSObject, ObservableObject, AVCaptureVideoDat
                 }
             } else if let existing = self.currentInput, self.session.canAddInput(existing) {
                 self.session.addInput(existing)
+            }
+            self.session.commitConfiguration()
+        }
+    }
+
+    public func setAudioCaptureEnabled(_ enabled: Bool) {
+        sessionQueue.async { [weak self] in
+            guard let self = self else { return }
+            self.session.beginConfiguration()
+            if enabled {
+                if self.currentAudioInput == nil,
+                   let audioDevice = AVCaptureDevice.default(for: .audio),
+                   let audioInput = try? AVCaptureDeviceInput(device: audioDevice),
+                   self.session.canAddInput(audioInput) {
+                    self.session.addInput(audioInput)
+                    self.currentAudioInput = audioInput
+                }
+                self.audioOutput.setSampleBufferDelegate(self, queue: self.audioOutputQueue)
+                if !self.session.outputs.contains(self.audioOutput), self.session.canAddOutput(self.audioOutput) {
+                    self.session.addOutput(self.audioOutput)
+                }
+            } else {
+                if self.session.outputs.contains(self.audioOutput) {
+                    self.session.removeOutput(self.audioOutput)
+                }
+                self.audioOutput.setSampleBufferDelegate(nil, queue: nil)
+                if let audioInput = self.currentAudioInput {
+                    self.session.removeInput(audioInput)
+                    self.currentAudioInput = nil
+                }
             }
             self.session.commitConfiguration()
         }
@@ -158,7 +193,12 @@ public final class CaptureSession: NSObject, ObservableObject, AVCaptureVideoDat
         didOutput sampleBuffer: CMSampleBuffer,
         from connection: AVCaptureConnection
     ) {
-        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        onPixelBuffer?(pixelBuffer)
+        if output === videoOutput {
+            guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+            onPixelBuffer?(pixelBuffer)
+            onVideoSampleBuffer?(sampleBuffer)
+        } else if output === audioOutput {
+            onAudioSampleBuffer?(sampleBuffer)
+        }
     }
 }

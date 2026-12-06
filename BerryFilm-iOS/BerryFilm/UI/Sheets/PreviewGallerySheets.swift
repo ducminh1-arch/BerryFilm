@@ -1,10 +1,13 @@
 import SwiftUI
+import AVKit
 import BerryFilmCore
 
 public struct PreviewSheet: View {
     public let item: GalleryItem
     public let onSave: (GalleryItem) -> Void
     public let onDismiss: () -> Void
+
+    @State private var player: AVPlayer? = nil
 
     public init(
         item: GalleryItem,
@@ -19,10 +22,33 @@ public struct PreviewSheet: View {
     public var body: some View {
         BerryFilmModalOverlay(
             title: BerryFilmStrings.previewTitle,
-            onDismiss: onDismiss
+            onDismiss: {
+                player?.pause()
+                onDismiss()
+            }
         ) {
             VStack(spacing: 16) {
-                if let image = item.image {
+                if item.kind == .video, let videoURL = item.videoURL {
+                    Group {
+                        if let activePlayer = player {
+                            VideoPlayer(player: activePlayer)
+                        } else {
+                            Color.black
+                        }
+                    }
+                    .frame(height: 360)
+                    .cornerRadius(16)
+                    .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 4)
+                    .onAppear {
+                        let avPlayer = AVPlayer(url: videoURL)
+                        self.player = avPlayer
+                        avPlayer.play()
+                    }
+                    .onDisappear {
+                        player?.pause()
+                        player = nil
+                    }
+                } else if let image = item.image {
                     Image(uiImage: image)
                         .resizable()
                         .aspectRatio(contentMode: .fit)

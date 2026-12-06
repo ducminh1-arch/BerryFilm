@@ -70,25 +70,70 @@ public final class MediaLibrary: ObservableObject {
         return item
     }
 
+    @discardableResult
+    public func addVideo(
+        url: URL,
+        thumbnail: UIImage,
+        durationSeconds: Int,
+        presetId: PresetID
+    ) -> GalleryItem {
+        let thumb = PhotoCompositor.makeThumbnail(thumbnail, targetWidth: 360)
+        let item = GalleryItem(
+            kind: .video,
+            presetId: presetId,
+            thumbnail: thumb,
+            videoURL: url,
+            durationSeconds: durationSeconds
+        )
+        items.insert(item, at: 0)
+        return item
+    }
+
     public func savePhotoToLibrary(jpegData: Data) {
+        requestAddOnlyAuthorization { [weak self] granted in
+            if granted {
+                self?.performAssetSave {
+                    let request = PHAssetCreationRequest.forAsset()
+                    request.addResource(with: .photo, data: jpegData, options: nil)
+                    return request.placeholderForCreatedAsset
+                }
+            }
+        }
+    }
+
+    public func saveVideoToLibrary(url: URL) {
+        requestAddOnlyAuthorization { [weak self] granted in
+            if granted {
+                self?.performAssetSave {
+                    let request = PHAssetCreationRequest.forAsset()
+                    request.addResource(with: .video, fileURL: url, options: nil)
+                    return request.placeholderForCreatedAsset
+                }
+            }
+        }
+    }
+
+    private func requestAddOnlyAuthorization(completion: @escaping (Bool) -> Void) {
         let status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
         switch status {
         case .authorized, .limited:
-            performPhotoSave(jpegData: jpegData)
+            completion(true)
         case .notDetermined:
             PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] newStatus in
                 Task { @MainActor [weak self] in
-                    if newStatus == .authorized || newStatus == .limited {
-                        self?.performPhotoSave(jpegData: jpegData)
-                    } else {
+                    let ok = (newStatus == .authorized || newStatus == .limited)
+                    if !ok {
                         self?.showToast(BerryFilmStrings.toastPhotoPermissionDenied)
                     }
+                    completion(ok)
                 }
             }
         case .denied, .restricted:
             showToast(BerryFilmStrings.toastPhotoPermissionDenied)
+            completion(false)
         @unknown default:
             showToast(BerryFilmStrings.toastPhotoPermissionDenied)
+            completion(false)
         }
     }
 
@@ -102,13 +147,10 @@ public final class MediaLibrary: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.2, execute: work)
     }
 
-    private func performPhotoSave(jpegData: Data) {
+    private func performAssetSave(createAsset: @escaping () -> PHObjectPlaceholder?) {
         let albumId = cachedAlbumLocalIdentifier
         PHPhotoLibrary.shared().performChanges({
-            let request = PHAssetCreationRequest.forAsset()
-            request.addResource(with: .photo, data: jpegData, options: nil)
-
-            if let placeholder = request.placeholderForCreatedAsset {
+            if let placeholder = createAsset() {
                 if let album = self.findBerryFilmAlbum(cachedId: albumId) {
                     let addRequest = PHAssetCollectionChangeRequest(for: album)
                     addRequest?.addAssets([placeholder] as NSArray)

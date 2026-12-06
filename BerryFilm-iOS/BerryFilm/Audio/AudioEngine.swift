@@ -48,6 +48,20 @@ public final class AudioEngine {
         play(buffer: buffer, on: beepPlayer)
     }
 
+    public func configureForRecording(_ isRecording: Bool) {
+        let session = AVAudioSession.sharedInstance()
+        if isRecording {
+            try? session.setCategory(
+                .playAndRecord,
+                mode: .videoRecording,
+                options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers]
+            )
+        } else {
+            try? session.setCategory(.ambient, options: [.mixWithOthers])
+        }
+        try? session.setActive(true)
+    }
+
     private func configureAudioSession() {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.ambient, options: [.mixWithOthers])
