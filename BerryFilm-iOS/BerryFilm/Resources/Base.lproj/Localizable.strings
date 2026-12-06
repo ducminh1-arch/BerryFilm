@@ -41,3 +41,26 @@
 "toast_saved_success" = "💾 Đã lưu vào Thư viện ảnh!";
 "toast_save_failed" = "Không thể lưu vào Thư viện ảnh.";
 "toast_photo_permission_denied" = "Vui lòng cấp quyền Thư viện ảnh để lưu.";
+
+"pb_title" = "🎞️ Life4Cuts (인생네컷) Studio";
+"pb_theme_label" = "Màu khung Pastel (Theme)";
+"pb_theme_peach_berry" = "🌸 Peach Berry (Hồng đào)";
+"pb_theme_mint_cloud" = "🌿 Mint Cloud (Xanh bạc hà)";
+"pb_theme_lavender_mist" = "💜 Lavender Mist (Tím lilac)";
+"pb_theme_butter_vanilla" = "🧈 Butter Vanilla (Vàng bơ)";
+"pb_theme_matte_charcoal" = "🖤 Matte Charcoal (Xám khói)";
+"pb_theme_pure_white" = "🤍 Pure White (Trắng studio)";
+"pb_layout_label" = "Bố cục khung (Layout)";
+"pb_layout_strip4" = "Dải dọc 4 ảnh (Classic 4-Strip)";
+"pb_layout_grid2x2" = "Lưới vuông 4 ảnh (2x2 Polaroid Grid)";
+"pb_custom_title_label" = "Tiêu đề khung ảnh (Title)";
+"pb_custom_title_placeholder" = "Nhập chữ Hàn hoặc tên bạn...";
+"pb_sticker_label" = "Sticker Hàn Quốc (Icon)";
+"pb_sticker_berry" = "🍓 Dâu tây Berry";
+"pb_sticker_ribbon" = "🎀 Nơ hồng Y2K";
+"pb_sticker_sparkles" = "✨ Lấp lánh Sparkles";
+"pb_sticker_heart" = "💖 Trái tim Heart";
+"pb_sticker_camera" = "📸 Máy ảnh Camera";
+"pb_sticker_cherry" = "🌸 Hoa anh đào Cherry";
+"pb_start_btn" = "⚡ Bắt đầu chụp 4 ảnh tự động";
+"pb_download_btn" = "💾 Tải ảnh Dải Photobooth (HD)";

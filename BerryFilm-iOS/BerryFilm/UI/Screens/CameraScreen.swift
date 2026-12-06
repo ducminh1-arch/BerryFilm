@@ -134,15 +134,7 @@ public struct CameraScreen: View {
                 onDismiss: { viewModel.dismissSheet() }
             )
         case .photobooth:
-            BerryFilmModalOverlay(
-                title: "🎞️ Life4Cuts (인생네컷) Studio",
-                onDismiss: { viewModel.dismissSheet() }
-            ) {
-                Text("Life4Cuts Studio sẽ hoàn thiện ở Phase 5.")
-                    .font(BerryFilmTokens.outfit(14, weight: .medium))
-                    .foregroundColor(BerryFilmTokens.textSecondary)
-                    .padding(.vertical, 24)
-            }
+            PhotoboothSheet(viewModel: viewModel)
         case .preview:
             if let item = viewModel.previewItem {
                 PreviewSheet(

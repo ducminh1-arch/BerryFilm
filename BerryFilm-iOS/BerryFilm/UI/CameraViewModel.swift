@@ -63,9 +63,20 @@ public final class CameraViewModel: ObservableObject {
     @Published public var previewItem: GalleryItem? = nil
     @Published public var toastMessage: String? = nil
 
+    // Photobooth state (A7)
+    @Published public var pbThemeId: PhotoboothThemeID = .peachBerry
+    @Published public var pbLayout: PhotoboothLayoutKind = .strip4
+    @Published public var pbTitle: String = PhotoboothLayout.defaultTitle
+    @Published public var pbSticker: String = PhotoboothLayout.defaultSticker
+    @Published public var pbPreviewImage: UIImage? = nil
+    @Published public var pbIsShooting: Bool = false
+    @Published public var pbCountdownText: String? = nil
+
     private var cancellables = Set<AnyCancellable>()
     private var recordingTimer: Timer?
     private var recordingStartDate: Date?
+    private var pbShots: [UIImage?] = [nil, nil, nil, nil]
+    private var pbTask: Task<Void, Never>?
 
     public init(
         captureSession: CaptureSession = CaptureSession(),
@@ -250,6 +261,10 @@ public final class CameraViewModel: ObservableObject {
 
     public func openPhotobooth() {
         guard !isRecording else { return }
+        pbShots = [nil, nil, nil, nil]
+        pbCountdownText = nil
+        pbIsShooting = false
+        renderPhotoboothPreview()
         activeSheet = .photobooth
     }
 
@@ -259,7 +274,86 @@ public final class CameraViewModel: ObservableObject {
     }
 
     public func dismissSheet() {
+        pbTask?.cancel()
+        pbTask = nil
+        pbIsShooting = false
+        pbCountdownText = nil
         activeSheet = nil
+    }
+
+    public func renderPhotoboothPreview() {
+        pbPreviewImage = PhotoboothComposer.compose(
+            shots: pbShots,
+            themeId: pbThemeId,
+            layout: pbLayout,
+            title: pbTitle,
+            sticker: pbSticker,
+            enableDateStamp: isDateStampEnabled,
+            targetWidth: 900,
+            dateText: formattedDateStamp()
+        )
+    }
+
+    public func startPhotoboothSequence() {
+        guard !pbIsShooting else { return }
+        pbTask?.cancel()
+        pbIsShooting = true
+        pbShots = [nil, nil, nil, nil]
+        renderPhotoboothPreview()
+
+        pbTask = Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            for i in 0..<4 {
+                for count in stride(from: 3, through: 1, by: -1) {
+                    if Task.isCancelled { return }
+                    self.pbCountdownText = "\(count)"
+                    self.audioEngine.playBeep(isFinal: false)
+                    HapticsHelper.beep(isFinal: false)
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                }
+
+                if Task.isCancelled { return }
+                self.pbCountdownText = "📸 #\(i + 1)"
+                self.audioEngine.playBeep(isFinal: true)
+                HapticsHelper.beep(isFinal: true)
+                self.audioEngine.playShutter()
+                self.triggerFlashAnimation()
+
+                if let shot = self.renderEngine.captureFrame(
+                    outputWidth: self.aspectRatio.outputWidth,
+                    outputHeight: self.aspectRatio.outputHeight
+                ) {
+                    self.pbShots[i] = shot
+                    self.renderPhotoboothPreview()
+                }
+
+                if i < 3 {
+                    self.audioEngine.playFilmWind()
+                    try? await Task.sleep(nanoseconds: 1_200_000_000)
+                }
+            }
+
+            if !Task.isCancelled {
+                self.pbCountdownText = nil
+                self.pbIsShooting = false
+            }
+        }
+    }
+
+    public func savePhotoboothHD() {
+        let hdImage = PhotoboothComposer.compose(
+            shots: pbShots,
+            themeId: pbThemeId,
+            layout: pbLayout,
+            title: pbTitle,
+            sticker: pbSticker,
+            enableDateStamp: isDateStampEnabled,
+            targetWidth: 1200,
+            dateText: formattedDateStamp()
+        )
+        guard let jpegData = hdImage.jpegData(compressionQuality: 0.98) else { return }
+        mediaLibrary.addPhoto(image: hdImage, jpegData: jpegData, presetId: currentPresetId)
+        mediaLibrary.savePhotoToLibrary(jpegData: jpegData)
     }
 
     public func formattedDateStamp() -> String {
